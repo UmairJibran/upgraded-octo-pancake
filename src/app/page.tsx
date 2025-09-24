@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { Todo, TodoFilter, CreateTodoRequest } from '@/types/todo';
 import { TodoList } from '@/components/TodoList';
 import { TodoForm } from '@/components/TodoForm';
@@ -82,6 +83,93 @@ export default function Home() {
   useEffect(() => {
     applyFilters();
   }, [applyFilters]);
+
+  // Function definitions
+  const handleMarkAllComplete = useCallback(async () => {
+    const todosArray = Array.isArray(todos) ? todos : [];
+    const pendingTodos = todosArray.filter(todo => !todo.completed);
+    if (pendingTodos.length === 0) return;
+
+    if (!confirm(`Mark all ${pendingTodos.length} pending todos as complete?`)) return;
+
+    try {
+      setBulkLoading(true);
+      setError(null);
+
+      const response = await fetch('/api/todos/bulk/completed', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          todoIds: pendingTodos.map(todo => todo.id),
+          completed: true 
+        }),
+      });
+
+      if (response.ok) {
+        setTodos(prev => 
+          prev.map(todo => 
+            pendingTodos.some(pending => pending.id === todo.id)
+              ? { ...todo, completed: true, updatedAt: new Date() }
+              : todo
+          )
+        );
+      } else {
+        setError('Failed to mark todos as complete. Please try again.');
+      }
+    } catch (error) {
+      console.error('Failed to mark all complete:', error);
+      setError('Failed to mark todos as complete. Please try again.');
+    } finally {
+      setBulkLoading(false);
+    }
+  }, [todos]);
+
+  const handleDeleteCompleted = useCallback(async () => {
+    const todosArray = Array.isArray(todos) ? todos : [];
+    const completedTodosList = todosArray.filter(todo => todo.completed);
+    if (completedTodosList.length === 0) return;
+
+    if (!confirm(`Delete all ${completedTodosList.length} completed todos? This cannot be undone.`)) return;
+
+    try {
+      setBulkLoading(true);
+      setError(null);
+
+      const deletePromises = completedTodosList.map(todo =>
+        fetch(`/api/todos/${todo.id}`, { method: 'DELETE' })
+      );
+
+      const results = await Promise.allSettled(deletePromises);
+      const successCount = results.filter(result => result.status === 'fulfilled').length;
+
+      if (successCount > 0) {
+        setTodos(prev => prev.filter(todo => !todo.completed));
+        
+        if (successCount < completedTodosList.length) {
+          setError(`Deleted ${successCount} of ${completedTodosList.length} completed todos. Some may have failed.`);
+        }
+      } else {
+        setError('Failed to delete completed todos. Please try again.');
+      }
+    } catch (error) {
+      console.error('Failed to delete completed todos:', error);
+      setError('Failed to delete completed todos. Please try again.');
+    } finally {
+      setBulkLoading(false);
+    }
+  }, [todos]);
+
+  // Stats calculation (needed for keyboard shortcuts)
+  const todosArray = Array.isArray(todos) ? todos : [];
+  const totalTodos = todosArray.length;
+  const completedTodos = todosArray.filter(todo => todo.completed).length;
+  const pendingTodos = totalTodos - completedTodos;
+  const overdueTodos = todosArray.filter(todo => {
+    if (!todo.dueDate || todo.completed) return false;
+    return new Date(todo.dueDate) < new Date();
+  }).length;
+
+
 
   const handleCreateTodo = async (todoData: CreateTodoRequest) => {
     try {
@@ -169,137 +257,123 @@ export default function Home() {
     }
   };
 
-  // Bulk Operations
-  const handleMarkAllComplete = async () => {
-    const todosArray = Array.isArray(todos) ? todos : [];
-    const pendingTodos = todosArray.filter(todo => !todo.completed);
-    if (pendingTodos.length === 0) return;
 
-    if (!confirm(`Mark all ${pendingTodos.length} pending todos as complete?`)) return;
-
-    try {
-      setBulkLoading(true);
-      setError(null);
-
-      const response = await fetch('/api/todos/bulk/completed', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          todoIds: pendingTodos.map(todo => todo.id),
-          completed: true 
-        }),
-      });
-
-      if (response.ok) {
-        setTodos(prev => 
-          prev.map(todo => 
-            pendingTodos.some(pending => pending.id === todo.id)
-              ? { ...todo, completed: true, updatedAt: new Date() }
-              : todo
-          )
-        );
-      } else {
-        setError('Failed to mark todos as complete. Please try again.');
-      }
-    } catch (error) {
-      console.error('Failed to mark all complete:', error);
-      setError('Failed to mark todos as complete. Please try again.');
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
-  const handleDeleteCompleted = async () => {
-    const todosArray = Array.isArray(todos) ? todos : [];
-    const completedTodosList = todosArray.filter(todo => todo.completed);
-    if (completedTodosList.length === 0) return;
-
-    if (!confirm(`Delete all ${completedTodosList.length} completed todos? This cannot be undone.`)) return;
-
-    try {
-      setBulkLoading(true);
-      setError(null);
-
-      const deletePromises = completedTodosList.map(todo =>
-        fetch(`/api/todos/${todo.id}`, { method: 'DELETE' })
-      );
-
-      const results = await Promise.allSettled(deletePromises);
-      const successCount = results.filter(result => result.status === 'fulfilled').length;
-
-      if (successCount > 0) {
-        setTodos(prev => prev.filter(todo => !todo.completed));
-        
-        if (successCount < completedTodosList.length) {
-          setError(`Deleted ${successCount} of ${completedTodosList.length} completed todos. Some may have failed.`);
-        }
-      } else {
-        setError('Failed to delete completed todos. Please try again.');
-      }
-    } catch (error) {
-      console.error('Failed to delete completed todos:', error);
-      setError('Failed to delete completed todos. Please try again.');
-    } finally {
-      setBulkLoading(false);
-    }
-  };
-
-  // Stats calculation
-  const todosArray = Array.isArray(todos) ? todos : [];
-  const totalTodos = todosArray.length;
-  const completedTodos = todosArray.filter(todo => todo.completed).length;
-  const pendingTodos = totalTodos - completedTodos;
-  const overdueTodos = todosArray.filter(todo => {
-    if (!todo.dueDate || todo.completed) return false;
-    return new Date(todo.dueDate) < new Date();
-  }).length;
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
-        <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold text-gray-900">Todo App</h1>
-          <p className="text-gray-600">Manage your tasks with Next.js serverless functions</p>
-        </div>
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="text-center space-y-2"
+        >
+          <motion.h1 
+            initial={{ scale: 0.8 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, duration: 0.5 }}
+            className="text-4xl font-bold text-gray-900"
+          >
+            Todo App
+          </motion.h1>
+          <motion.p 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.4, duration: 0.5 }}
+            className="text-gray-600"
+          >
+            Manage your tasks with Next.js serverless functions
+          </motion.p>
+        </motion.div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
-                <CheckCircle className="h-4 w-4" />
-                Total
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalTodos}</div>
-            </CardContent>
-          </Card>
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3, duration: 0.6 }}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4, duration: 0.3 }}
+            whileHover={{ y: -4, transition: { duration: 0.2 } }}
+          >
+            <Card className="transition-all duration-200 hover:shadow-lg cursor-pointer">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4" />
+                  Total
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <motion.div 
+                  key={totalTodos}
+                  initial={{ scale: 1.2, color: '#3b82f6' }}
+                  animate={{ scale: 1, color: '#000' }}
+                  transition={{ duration: 0.3 }}
+                  className="text-2xl font-bold"
+                >
+                  {totalTodos}
+                </motion.div>
+              </CardContent>
+            </Card>
+          </motion.div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
-                <Clock className="h-4 w-4" />
-                Pending
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{pendingTodos}</div>
-            </CardContent>
-          </Card>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5, duration: 0.3 }}
+            whileHover={{ y: -4, transition: { duration: 0.2 } }}
+          >
+            <Card className="transition-all duration-200 hover:shadow-lg cursor-pointer hover:border-blue-300">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  Pending
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <motion.div 
+                  key={pendingTodos}
+                  initial={{ scale: 1.2, color: '#3b82f6' }}
+                  animate={{ scale: 1, color: '#2563eb' }}
+                  transition={{ duration: 0.3 }}
+                  className="text-2xl font-bold text-blue-600"
+                >
+                  {pendingTodos}
+                </motion.div>
+              </CardContent>
+            </Card>
+          </motion.div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                Completed
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{completedTodos}</div>
-            </CardContent>
-          </Card>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.3 }}
+            whileHover={{ y: -4, transition: { duration: 0.2 } }}
+          >
+            <Card className="transition-all duration-200 hover:shadow-lg cursor-pointer hover:border-green-300">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  Completed
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <motion.div 
+                  key={completedTodos}
+                  initial={{ scale: 1.2, color: '#16a34a' }}
+                  animate={{ scale: 1, color: '#16a34a' }}
+                  transition={{ duration: 0.3 }}
+                  className="text-2xl font-bold text-green-600"
+                >
+                  {completedTodos}
+                </motion.div>
+              </CardContent>
+            </Card>
+          </motion.div>
 
           <Card>
             <CardHeader className="pb-2">
@@ -312,7 +386,7 @@ export default function Home() {
               <div className="text-2xl font-bold text-red-600">{overdueTodos}</div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Error Display */}
         {error && (
@@ -337,21 +411,7 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <h2 className="text-2xl font-semibold text-gray-900">Your Todos</h2>
             <div className="flex flex-wrap gap-2">
-              <TodoForm onSubmit={handleCreateTodo} />
-              
-              {/* Bulk Operations */}
-              {pendingTodos > 0 && (
-                <Button
-                  variant="outline"
-                  onClick={handleMarkAllComplete}
-                  disabled={bulkLoading}
-                  className="gap-2"
-                >
-                  <CheckCheck className="h-4 w-4" />
-                  Mark All Complete ({pendingTodos})
-                </Button>
-              )}
-              
+              <TodoForm onSubmit={handleCreateTodo} />              
               {completedTodos > 0 && (
                 <Button
                   variant="outline"

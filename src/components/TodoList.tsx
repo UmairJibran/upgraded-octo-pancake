@@ -2,6 +2,7 @@
 
 import { Todo } from '@/types/todo';
 import { TodoCard } from '@/components/TodoCard';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface TodoListProps {
   todos: Todo[];
@@ -22,9 +23,15 @@ export function TodoList({
     return (
       <div className="space-y-4">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="animate-pulse">
-            <div className="h-24 bg-gray-200 rounded-lg"></div>
-          </div>
+          <motion.div 
+            key={i}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.1 }}
+            className="animate-pulse"
+          >
+            <div className="h-24 bg-gradient-to-r from-gray-200 via-gray-300 to-gray-200 rounded-lg bg-[length:200%_100%] animate-[shimmer_2s_infinite]"></div>
+          </motion.div>
         ))}
       </div>
     );
@@ -32,24 +39,62 @@ export function TodoList({
 
   if (todos.length === 0) {
     return (
-      <div className="text-center py-12">
-        <div className="text-gray-500 text-lg mb-2">No todos yet</div>
-        <p className="text-gray-400">Create your first todo to get started!</p>
-      </div>
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="text-center py-12"
+      >
+        <motion.div 
+          initial={{ scale: 0.8 }}
+          animate={{ scale: 1 }}
+          transition={{ delay: 0.2, duration: 0.3 }}
+          className="text-gray-500 text-lg mb-2"
+        >
+          No todos yet
+        </motion.div>
+        <motion.p 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className="text-gray-400"
+        >
+          Create your first todo to get started!
+        </motion.p>
+      </motion.div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {todos.map((todo) => (
-        <TodoCard
-          key={todo.id}
-          todo={todo}
-          onToggleComplete={onToggleComplete}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      ))}
-    </div>
+    <motion.div 
+      className="space-y-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+    >
+      <AnimatePresence mode="popLayout">
+        {todos.map((todo, index) => (
+          <motion.div
+            key={todo.id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, x: -100, scale: 0.8 }}
+            transition={{ 
+              delay: index * 0.05,
+              duration: 0.3,
+              ease: "easeOut"
+            }}
+            layout
+          >
+            <TodoCard
+              todo={todo}
+              onToggleComplete={onToggleComplete}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </motion.div>
   );
 }

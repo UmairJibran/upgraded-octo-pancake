@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { motion } from 'framer-motion';
 import { 
   Calendar,
   Clock,
@@ -31,19 +32,54 @@ export function TodoCard({ todo, onToggleComplete, onEdit, onDelete }: TodoCardP
   const overdue = isOverdue(todo);
 
   return (
-    <Card className={`transition-all duration-200 hover:shadow-md ${
-      todo.completed ? 'opacity-70 bg-gray-50' : ''
-    } ${overdue ? 'border-red-200' : ''}`}>
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 20, scale: 0.95 }}
+      animate={{ 
+        opacity: 1, 
+        y: 0, 
+        scale: 1,
+        transition: {
+          duration: 0.3,
+          ease: "easeOut"
+        }
+      }}
+      exit={{ 
+        opacity: 0, 
+        y: -10, 
+        scale: 0.95,
+        transition: {
+          duration: 0.2,
+          ease: "easeIn"
+        }
+      }}
+      whileHover={{ 
+        y: -2,
+        transition: {
+          duration: 0.2,
+          ease: "easeOut"
+        }
+      }}
+      className="group"
+    >
+      <Card className={`transition-all duration-300 hover:shadow-lg hover:shadow-gray-200/50 ${
+        todo.completed ? 'opacity-70 bg-gray-50' : ''
+      } ${overdue ? 'border-red-200 shadow-red-100/30' : 'hover:border-gray-300'}`}>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 flex-1 min-w-0">
-            <Checkbox
-              checked={todo.completed}
-              onCheckedChange={(checked) => 
-                onToggleComplete(todo.id, checked as boolean)
-              }
-              className="mt-0.5"
-            />
+            <motion.div
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.9 }}
+            >
+              <Checkbox
+                checked={todo.completed}
+                onCheckedChange={(checked) => 
+                  onToggleComplete(todo.id, checked as boolean)
+                }
+                className="mt-0.5"
+              />
+            </motion.div>
             <div className="flex-1 min-w-0">
               <h3 className={`font-medium ${
                 todo.completed ? 'line-through text-gray-500' : 'text-gray-900'
@@ -59,23 +95,33 @@ export function TodoCard({ todo, onToggleComplete, onEdit, onDelete }: TodoCardP
               )}
             </div>
           </div>
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onEdit(todo)}
-              className="h-8 w-8 p-0"
+          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <motion.div
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
             >
-              <Edit className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onDelete(todo.id)}
-              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onEdit(todo)}
+                className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600 transition-colors duration-200"
+              >
+                <Edit className="h-4 w-4" />
+              </Button>
+            </motion.div>
+            <motion.div
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
             >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onDelete(todo.id)}
+                className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors duration-200"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </motion.div>
           </div>
         </div>
       </CardHeader>
@@ -113,5 +159,6 @@ export function TodoCard({ todo, onToggleComplete, onEdit, onDelete }: TodoCardP
         </div>
       </CardContent>
     </Card>
+    </motion.div>
   );
 }
